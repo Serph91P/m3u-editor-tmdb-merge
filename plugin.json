@@ -1,0 +1,193 @@
+{
+    "id": "tmdb-merge",
+    "name": "TMDB Cross-Provider Merge",
+    "version": "1.0.0",
+    "api_version": "1.0.0",
+    "description": "Merge VOD movies and TV series across providers using TMDB IDs. Creates failover relationships so streams automatically fall back to alternative providers.",
+    "entrypoint": "Plugin.php",
+    "class": "AppLocalPlugins\\TmdbMerge\\Plugin",
+    "capabilities": [
+        "channel_processor"
+    ],
+    "hooks": [
+        "playlist.synced"
+    ],
+    "permissions": [
+        "db_read",
+        "db_write",
+        "schema_manage",
+        "queue_jobs",
+        "filesystem_write",
+        "hook_subscriptions"
+    ],
+    "settings": [
+        {
+            "id": "auto_merge_vod_on_sync",
+            "type": "boolean",
+            "label": "Auto-merge VOD on playlist sync",
+            "default": false,
+            "helper_text": "Automatically merge VOD channels by TMDB ID after a playlist finishes syncing."
+        },
+        {
+            "id": "auto_merge_series_on_sync",
+            "type": "boolean",
+            "label": "Auto-merge Series on playlist sync",
+            "default": false,
+            "helper_text": "Automatically merge series episodes by TMDB ID after a playlist finishes syncing."
+        },
+        {
+            "id": "deactivate_failover_channels",
+            "type": "boolean",
+            "label": "Deactivate failover VOD channels",
+            "default": false,
+            "helper_text": "Disable VOD channels from failover providers after merging, keeping only the master enabled."
+        },
+        {
+            "id": "deactivate_failover_episodes",
+            "type": "boolean",
+            "label": "Deactivate failover episodes",
+            "default": false,
+            "helper_text": "Disable episodes from failover providers after merging, keeping only the master enabled."
+        }
+    ],
+    "actions": [
+        {
+            "id": "merge_vod",
+            "label": "Merge VOD by TMDB ID",
+            "icon": "heroicon-o-arrows-pointing-in",
+            "requires_confirmation": true,
+            "fields": [
+                {
+                    "id": "preferred_playlist_id",
+                    "type": "model_select",
+                    "label": "Preferred (Master) Playlist",
+                    "model": "App\\Models\\Playlist",
+                    "scope": "owned",
+                    "required": true
+                },
+                {
+                    "id": "force_remerge",
+                    "type": "boolean",
+                    "label": "Force complete re-merge",
+                    "default": false
+                },
+                {
+                    "id": "deactivate_failovers",
+                    "type": "boolean",
+                    "label": "Deactivate failover channels",
+                    "default": false
+                }
+            ]
+        },
+        {
+            "id": "merge_series",
+            "label": "Merge Series by TMDB ID",
+            "icon": "heroicon-o-arrows-pointing-in",
+            "requires_confirmation": true,
+            "fields": [
+                {
+                    "id": "preferred_playlist_id",
+                    "type": "model_select",
+                    "label": "Preferred (Master) Playlist",
+                    "model": "App\\Models\\Playlist",
+                    "scope": "owned",
+                    "required": true
+                },
+                {
+                    "id": "force_remerge",
+                    "type": "boolean",
+                    "label": "Force complete re-merge",
+                    "default": false
+                },
+                {
+                    "id": "deactivate_failovers",
+                    "type": "boolean",
+                    "label": "Deactivate failover episodes",
+                    "default": false
+                }
+            ]
+        },
+        {
+            "id": "unmerge_vod",
+            "label": "Unmerge VOD",
+            "icon": "heroicon-o-arrows-pointing-out",
+            "requires_confirmation": true,
+            "destructive": true,
+            "fields": [
+                {
+                    "id": "playlist_id",
+                    "type": "model_select",
+                    "label": "Playlist (leave empty for all)",
+                    "model": "App\\Models\\Playlist",
+                    "scope": "owned"
+                },
+                {
+                    "id": "reactivate_channels",
+                    "type": "boolean",
+                    "label": "Reactivate disabled channels",
+                    "default": false
+                }
+            ]
+        },
+        {
+            "id": "unmerge_series",
+            "label": "Unmerge Series",
+            "icon": "heroicon-o-arrows-pointing-out",
+            "requires_confirmation": true,
+            "destructive": true,
+            "fields": [
+                {
+                    "id": "playlist_id",
+                    "type": "model_select",
+                    "label": "Playlist (leave empty for all)",
+                    "model": "App\\Models\\Playlist",
+                    "scope": "owned"
+                },
+                {
+                    "id": "reactivate_episodes",
+                    "type": "boolean",
+                    "label": "Reactivate disabled episodes",
+                    "default": false
+                }
+            ]
+        },
+        {
+            "id": "health_check",
+            "label": "Health Check",
+            "icon": "heroicon-o-heart",
+            "dry_run": true,
+            "fields": []
+        }
+    ],
+    "schema": {
+        "tables": [
+            {
+                "name": "plugin_tmdb_merge_episode_failovers",
+                "columns": [
+                    { "name": "id",                   "type": "id" },
+                    { "name": "user_id",              "type": "foreignId", "references": "users" },
+                    { "name": "episode_id",           "type": "foreignId", "references": "episodes" },
+                    { "name": "episode_failover_id",  "type": "bigInteger" },
+                    { "name": "sort",                 "type": "integer", "nullable": true },
+                    { "name": "metadata",             "type": "json", "nullable": true },
+                    { "name": "created_at",           "type": "timestamp", "nullable": true },
+                    { "name": "updated_at",           "type": "timestamp", "nullable": true }
+                ],
+                "indexes": [
+                    { "type": "unique", "columns": ["episode_id", "episode_failover_id"] },
+                    { "type": "index",  "columns": ["user_id"] }
+                ]
+            }
+        ]
+    },
+    "data_ownership": {
+        "tables": [
+            "plugin_tmdb_merge_episode_failovers"
+        ],
+        "directories": [
+            "plugin-data/tmdb-merge"
+        ],
+        "files": [],
+        "default_cleanup_policy": "preserve"
+    }
+}
